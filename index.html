@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>カンバン ToDoアプリ</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", "Hiragino Sans", Arial, sans-serif;
+      background: #eceff1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── ヘッダー ── */
+    header {
+      background: #37474f;
+      color: white;
+      padding: 0 20px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,.3);
+    }
+
+    header svg { flex-shrink: 0; }
+
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: .03em;
+    }
+
+    /* ── 入力エリア ── */
+    .input-area {
+      padding: 12px 16px;
+      display: flex;
+      gap: 8px;
+      background: #eceff1;
+      flex-shrink: 0;
+    }
+
+    .input-area input {
+      flex: 1;
+      padding: 9px 12px;
+      font-size: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .input-area input:focus { border-color: #1e88e5; }
+
+    .input-area button {
+      padding: 9px 18px;
+      background: #1e88e5;
+      color: white;
+      font-size: 1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background .2s;
+      white-space: nowrap;
+    }
+    .input-area button:hover { background: #1565c0; }
+
+    /* ── ボード ── */
+    .board {
+      display: flex;
+      flex: 1;
+      gap: 12px;
+      padding: 0 12px 12px;
+      overflow: hidden;
+    }
+
+    .column {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-radius: 8px;
+      overflow: hidden;
+      min-width: 0;
+      box-shadow: 0 1px 4px rgba(0,0,0,.12);
+    }
+
+    .col-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      color: white;
+      font-weight: 700;
+      font-size: .95rem;
+      flex-shrink: 0;
+    }
+
+    .col-header .badge {
+      background: rgba(255,255,255,.3);
+      border-radius: 12px;
+      padding: 1px 9px;
+      font-size: .82rem;
+      font-weight: 600;
+    }
+
+    .col-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      scrollbar-width: thin;
+    }
+
+    .col-body::-webkit-scrollbar { width: 5px; }
+    .col-body::-webkit-scrollbar-thumb { background: rgba(0,0,0,.2); border-radius: 4px; }
+
+    /* ── カード ── */
+    .card {
+      background: white;
+      border-radius: 6px;
+      padding: 10px 10px 8px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.1);
+      animation: fadeIn .18s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+    .card-text {
+      font-size: .97rem;
+      line-height: 1.4;
+      word-break: break-word;
+      margin-bottom: 7px;
+      color: #263238;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .card-actions button {
+      border: none;
+      border-radius: 4px;
+      padding: 3px 9px;
+      font-size: .8rem;
+      cursor: pointer;
+      transition: opacity .15s, filter .15s;
+    }
+    .card-actions button:hover { filter: brightness(.9); }
+
+    .btn-prev  { background: #e0e0e0; color: #333; }
+    .btn-next  { color: white; }
+    .btn-del   { background: #ffcdd2; color: #c62828; margin-left: auto; }
+
+    /* ── ステータスバー ── */
+    .statusbar {
+      background: #b0bec5;
+      color: #37474f;
+      font-size: .8rem;
+      padding: 3px 14px;
+      flex-shrink: 0;
+    }
+
+    /* ── カラム別カラー ── */
+    [data-col="未着手"] .col-header { background: #1e88e5; }
+    [data-col="未着手"] .col-body   { background: #e3f2fd; }
+    [data-col="進行中"] .col-header { background: #f9a825; }
+    [data-col="進行中"] .col-body   { background: #fff8e1; }
+    [data-col="完了"]   .col-header { background: #43a047; }
+    [data-col="完了"]   .col-body   { background: #e8f5e9; }
+
+    .btn-next-未着手 { background: #f9a825; }
+    .btn-next-進行中 { background: #43a047; }
+
+    /* ── レスポンシブ ── */
+    @media (max-width: 540px) {
+      .board { flex-direction: column; overflow-y: auto; padding-bottom: 60px; }
+      .column { min-height: 220px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <!-- カンバンアイコン (SVG) -->
+  <svg width="48" height="34" viewBox="0 0 48 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="1"  y="1" width="13" height="32" rx="2" fill="#1e88e5"/>
+    <rect x="3"  y="4" width="9"  height="7"  rx="1" fill="white" fill-opacity=".9"/>
+    <rect x="3"  y="14" width="9" height="7"  rx="1" fill="white" fill-opacity=".9"/>
+    <rect x="18" y="1" width="13" height="32" rx="2" fill="#f9a825"/>
+    <rect x="20" y="4" width="9"  height="7"  rx="1" fill="white" fill-opacity=".9"/>
+    <rect x="20" y="14" width="9" height="7"  rx="1" fill="white" fill-opacity=".9"/>
+    <rect x="20" y="24" width="9" height="7"  rx="1" fill="white" fill-opacity=".9"/>
+    <rect x="35" y="1" width="13" height="32" rx="2" fill="#43a047"/>
+    <rect x="37" y="4" width="9"  height="7"  rx="1" fill="white" fill-opacity=".9"/>
+  </svg>
+  <h1>カンバンボード</h1>
+</header>
+
+<div class="input-area">
+  <input type="text" id="newTask" placeholder="新しいタスクを入力..." />
+  <button onclick="addTodo()">＋ 追加</button>
+</div>
+
+<div class="board" id="board">
+  <div class="column" data-col="未着手">
+    <div class="col-header">未着手<span class="badge" id="cnt-未着手">0</span></div>
+    <div class="col-body" id="col-未着手"></div>
+  </div>
+  <div class="column" data-col="進行中">
+    <div class="col-header">進行中<span class="badge" id="cnt-進行中">0</span></div>
+    <div class="col-body" id="col-進行中"></div>
+  </div>
+  <div class="column" data-col="完了">
+    <div class="col-header">完了<span class="badge" id="cnt-完了">0</span></div>
+    <div class="col-body" id="col-完了"></div>
+  </div>
+</div>
+
+<div class="statusbar" id="statusbar"></div>
+
+<script>
+  const COLUMNS = ["未着手", "進行中", "完了"];
+  const NEXT_COLOR = { "未着手": "未着手", "進行中": "進行中" };
+
+  function loadTodos() {
+    try { return JSON.parse(localStorage.getItem("kanban-todos")) || []; }
+    catch { return []; }
+  }
+
+  function saveTodos(todos) {
+    localStorage.setItem("kanban-todos", JSON.stringify(todos));
+  }
+
+  let todos = loadTodos();
+
+  function render() {
+    COLUMNS.forEach(col => {
+      const body = document.getElementById("col-" + col);
+      body.innerHTML = "";
+      const items = todos.filter(t => t.status === col);
+      document.getElementById("cnt-" + col).textContent = items.length;
+
+      items.forEach((todo, _) => {
+        const idx = todos.indexOf(todo);
+        const colIdx = COLUMNS.indexOf(col);
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const text = document.createElement("div");
+        text.className = "card-text";
+        text.textContent = todo.text;
+        card.appendChild(text);
+
+        const actions = document.createElement("div");
+        actions.className = "card-actions";
+
+        if (colIdx > 0) {
+          const prev = document.createElement("button");
+          prev.className = "btn-prev";
+          prev.textContent = "◀";
+          prev.title = COLUMNS[colIdx - 1] + "へ";
+          prev.onclick = () => moveCard(idx, -1);
+          actions.appendChild(prev);
+        }
+
+        if (colIdx < COLUMNS.length - 1) {
+          const next = document.createElement("button");
+          next.className = "btn-next btn-next-" + col;
+          next.textContent = "▶";
+          next.title = COLUMNS[colIdx + 1] + "へ";
+          next.onclick = () => moveCard(idx, +1);
+          actions.appendChild(next);
+        }
+
+        const del = document.createElement("button");
+        del.className = "btn-del";
+        del.textContent = "✕";
+        del.title = "削除";
+        del.onclick = () => deleteCard(idx, todo.text);
+        actions.appendChild(del);
+
+        card.appendChild(actions);
+        body.appendChild(card);
+      });
+    });
+
+    const total = todos.length;
+    const counts = {};
+    COLUMNS.forEach(c => counts[c] = todos.filter(t => t.status === c).length);
+    document.getElementById("statusbar").textContent =
+      `合計: ${total}　未着手: ${counts["未着手"]}　進行中: ${counts["進行中"]}　完了: ${counts["完了"]}`;
+  }
+
+  function addTodo() {
+    const input = document.getElementById("newTask");
+    const text = input.value.trim();
+    if (!text) return;
+    todos.push({ text, status: "未着手" });
+    saveTodos(todos);
+    input.value = "";
+    render();
+  }
+
+  function moveCard(idx, dir) {
+    const colIdx = COLUMNS.indexOf(todos[idx].status);
+    const newIdx = colIdx + dir;
+    if (newIdx >= 0 && newIdx < COLUMNS.length) {
+      todos[idx].status = COLUMNS[newIdx];
+      saveTodos(todos);
+      render();
+    }
+  }
+
+  function deleteCard(idx, text) {
+    if (confirm(`「${text}」を削除しますか？`)) {
+      todos.splice(idx, 1);
+      saveTodos(todos);
+      render();
+    }
+  }
+
+  // Enterキーで追加
+  document.getElementById("newTask").addEventListener("keydown", e => {
+    if (e.key === "Enter") addTodo();
+  });
+
+  render();
+</script>
+</body>
+</html>
